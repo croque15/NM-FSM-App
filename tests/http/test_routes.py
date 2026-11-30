@@ -60,3 +60,45 @@ def test_required_fields(client, missing):
     r = client.post("/new", data=data)
     assert r.status_code == 200
     assert Students.query.count() == before
+
+
+@pytest.mark.parametrize("flag", ["true", "false"])
+def test_form_major_field(client, monkeypatch, flag):
+    """Major input renders only when ENABLE_MAJOR_FIELD is true."""
+    monkeypatch.setenv("ENABLE_MAJOR_FIELD", flag)
+    r = client.get("/new")
+    shown = b'name="major"' in r.data
+    assert shown == (flag == "true")
+
+
+@pytest.mark.parametrize("flag", ["true", "false"])
+def test_list_major_column(client, monkeypatch, flag):
+    """Major table header renders only when ENABLE_MAJOR_FIELD is true."""
+    monkeypatch.setenv("ENABLE_MAJOR_FIELD", flag)
+    r = client.get("/")
+    shown = b"<th>Major</th>" in r.data
+    assert shown == (flag == "true")
+
+
+@pytest.mark.parametrize("flag", ["true", "false"])
+def test_post_major_persistence(client, monkeypatch, flag):
+    """POST /new saves major when flag is true and stores None when false."""
+    monkeypatch.setenv("ENABLE_MAJOR_FIELD", flag)
+    r = client.post(
+        "/new",
+        data={
+            "name": "Major Test Student",
+            "city": "Miami",
+            "addr": "100 Main St",
+            "pin": "33101",
+            "phone": "305-555-0199",
+            "major": "Computer Science",
+        },
+    )
+    assert r.status_code == 302
+    student = Students.query.filter_by(name="Major Test Student").first()
+    assert student is not None
+    if flag == "true":
+        assert student.major == "Computer Science"
+    else:
+        assert student.major is None
